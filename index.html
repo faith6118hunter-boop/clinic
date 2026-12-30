@@ -19,7 +19,7 @@ input,textarea,select,button{font:inherit;color:var(--ink);background:var(--card
 textarea,input{width:100%}button{background:var(--acc);color:var(--on);border-color:var(--acc);cursor:pointer;font-weight:600}button:disabled{opacity:.45}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1;width:auto;min-width:0}.bad{color:var(--bad)}small{color:var(--mute)}
-</style></head><body><header><div class="bar"><h1>臨床問診室</h1><select id="role" aria-label="身分"><option value="0">醫師版</option><option value="1">護理師版</option><option value="2">物理治療師版</option></select><select id="dept" aria-label="科別"></select><select id="src" aria-label="出題方式"><option value="ai">AI 出題</option><option value="bank">內建題庫</option></select><select id="lv" aria-label="難度"><option value="0">簡單：單一問題</option><option value="1">困難：單一或多重問題</option></select><button id="hint">提示</button><button id="new">換一位新病人</button><button id="keybtn">AI 設定</button></div></header><main><div class="card" id="keybox" hidden><h2>免費 AI（在你的瀏覽器裡執行，不需金鑰）</h2><p><small>第一次按「啟用」會下載數 GB 以內的模型，請用 Wi-Fi 和電腦版 Chrome 或 Edge。問答內容不會傳出去。不啟用也能用內建題庫練習。</small></p><div class="row"><select id="model" aria-label="模型"><option value="Qwen3-1.7B-q4f16_1-MLC">小模型（約需 2 GB 顯示記憶體，較快）</option><option value="Qwen3-4B-q4f16_1-MLC">中模型（約需 3.5 GB，較準）</option></select><button id="keyok">啟用</button><button id="ollama">用本機 Ollama（已安裝者）</button></div><small id="aimsg" aria-live="polite"></small></div><div class="card" id="info"></div><div id="tips" aria-live="polite"></div><div class="grid">
+</style></head><body><header><div class="bar"><h1>臨床問診室</h1><select id="role" aria-label="身分"><option value="0">醫師版</option><option value="1">護理師版</option><option value="2">物理治療師版</option></select><select id="dept" aria-label="科別"></select><select id="src" aria-label="出題方式"><option value="ai">AI 出題</option><option value="bank">內建題庫</option></select><select id="lv" aria-label="難度"><option value="0">簡單：單一問題</option><option value="1">困難：單一或多重問題</option></select><button id="hint">提示</button><button id="new">換一位新病人</button><button id="bankbtn">題庫管理</button><button id="keybtn">AI 設定</button></div></header><main><div class="card" id="bank" hidden><h2>題庫管理</h2><p><small id="count"></small><br><small>按「填入範本」照欄位填寫，或貼上自己的筆記後按「AI 整理」。題目只保存在這台電腦的這個瀏覽器，清除瀏覽資料會消失，請定期匯出備份。只能放虛構病例。</small></p><textarea id="cases" rows="12" aria-label="病例內容"></textarea><p class="row"><button id="tpl">填入範本</button><button id="tidy">AI 整理</button><button id="save">儲存</button><button id="exp">匯出備份</button></p><label>匯入備份：<input type="file" id="imp" accept=".txt"></label><p id="bankmsg" aria-live="polite"></p><div class="row" id="mine"></div></div><div class="card" id="keybox" hidden><h2>免費 AI（在你的瀏覽器裡執行，不需金鑰）</h2><p><small>第一次按「啟用」會下載數 GB 以內的模型，請用 Wi-Fi 和電腦版 Chrome 或 Edge。問答內容不會傳出去。不啟用也能用內建題庫練習。</small></p><div class="row"><select id="model" aria-label="模型"><option value="Qwen3-1.7B-q4f16_1-MLC">小模型（約需 2 GB 顯示記憶體，較快）</option><option value="Qwen3-4B-q4f16_1-MLC">中模型（約需 3.5 GB，較準）</option></select><button id="keyok">啟用</button><button id="ollama">用本機 Ollama（已安裝者）</button></div><small id="aimsg" aria-live="polite"></small></div><div class="card" id="info"></div><div id="tips" aria-live="polite"></div><div class="grid">
 <div class="mon" id="vit"></div>
 <div><div class="tabs" role="tablist"><button role="tab" id="t1" aria-selected="true">問診</button><button role="tab" id="t2" aria-selected="false">檢查</button></div><div class="card" id="p1"><div id="log" aria-live="polite"></div>
 <div class="row"><input id="q" placeholder="輸入你的問題，例如：什麼時候開始痛？"><button id="ask">詢問</button></div><small id="left"></small></div><div class="card" id="p2" hidden><h2>檢查專區</h2><div class="row"><select id="cat" aria-label="檢查類別"><option>理學檢查</option><option>儀器檢查</option><option>化學／血液檢驗</option><option>基因檢查</option><option>影像檢查</option></select><input id="ex" placeholder="輸入檢查，例如：心電圖、CBC、胸部 X 光、直腿抬高"><button id="run">執行檢查</button></div><small>次數不限。數值和影像由 AI 模擬，圖為示意圖，非真實影像。</small><div id="exs" aria-live="polite"></div></div></div>
@@ -212,5 +212,52 @@ const AI_URL="https://clinic-ai.faith6118hunter.workers.dev/";
 const cloud=async prompt=>{const r=await fetch(AI_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt})}).catch(()=>null);
 if(!r||!r.ok){const why=r?"伺服器回應 "+r.status:"連不到 Worker";note("AI 暫時無法使用（"+why+"），問答和評分改用關鍵字比對。");throw new Error(why)}return(await r.json()).text};
 sample=async p=>({text:await cloud(p)});sample.json=async p=>{const t=await cloud(p);return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))};
+// 題庫：用「欄位：內容」的文字格式新增病例，保存在這個瀏覽器
+const TEMPLATE=`診斷：
+同義詞：
+科別：不分科
+年齡：30-60
+生命徵象：120,80,16,98,36.8
+主訴：
+部位：
+性質：
+擴散：
+誘發緩解：
+伴隨症狀：
+病史：
+醫師處置：
+護理處置：
+物治處置：`;
+const split=x=>String(x||"").split(/[、,，]/).map(v=>v.trim()).filter(Boolean);
+function parseCase(text){const m={};for(const line of text.split("\n")){const x=line.match(/^\s*([^：:]+)[：:](.*)$/);if(x)m[x[1].trim()]=x[2].trim()}
+const need=["診斷","主訴","醫師處置","護理處置","物治處置"].filter(k=>!m[k]);if(need.length)throw new Error("缺少欄位："+need.join("、"));
+const age=(m["年齡"]||"30-60").split(/[-~～到]/).map(Number),v=split(m["生命徵象"]||"120,80,16,98,36.8").map(Number);
+if(!age.every(a=>a>=0&&a<=110)||v.length!==5||!v.every(isFinite))throw new Error("年齡或生命徵象格式不對");
+const acts=k=>split(m[k]).map(a=>{const[n,kw]=a.split("=");return clean(n)+":"+(kw?clean(kw):esc(clean(n)))}).join(";");
+const n=clean(m["診斷"]),f={};for(const[k,z]of[["place","部位"],["qual","性質"],["rad","擴散"],["trig","誘發緩解"],["assoc","伴隨症狀"],["past","病史"]])f[k]=clean(m[z])||"沒有特別注意";
+return{n,re:new RegExp([n,...split(m["同義詞"]).map(clean)].map(esc).join("|"),"i"),sys:clean(split(m["科別"])[0])||"其他",depts:split(m["科別"]),age:[Math.min(...age),Math.max(...age)],v,cc:clean(m["主訴"]),f,t:[acts("醫師處置"),acts("護理處置"),acts("物治處置")],harm:null}}
+function addCase(d){D.push(d);for(const role of DEPT)for(const[k,list]of Object.entries(role))if(list!==D&&d.depts.includes(k)&&!list.includes(d))list.push(d)}
+function dropCase(d){for(const list of[D,...DEPT.flatMap(r=>Object.values(r))]){const i=list.indexOf(d);if(i>=0)list.splice(i,1)}}
+const one=(n,al,dp,age,v,cc,f,doc,nu,pt)=>`診斷：${n}\n同義詞：${al}\n科別：${dp}\n年齡：${age}\n生命徵象：${v}\n主訴：${cc}\n部位：${f[0]}\n性質：${f[1]}\n擴散：${f[2]}\n誘發緩解：${f[3]}\n伴隨症狀：${f[4]}\n病史：${f[5]}\n醫師處置：${doc}\n護理處置：${nu}\n物治處置：${pt}`;
+[one("肺栓塞","PE、embol","胸腔內科、急診、心肺物理治療","30-75","108,120,28,89,36.8","突然很喘、胸痛",["右邊胸口","吸氣時像刀割","沒有傳到別處","深呼吸更痛，一動就更喘","咳一點血、右小腿腫","兩週前開過膝蓋手術"],"氧氣治療=氧、D-dimer=dimer、肺血管電腦斷層=CT|電腦斷層、抗凝血劑=抗凝|肝素|heparin","監測生命徵象與血氧=監測|血氧、給氧=氧、立即通知醫師=通知|醫師、禁止按摩患肢=按摩","停止或暫緩運動治療=停|暫緩、監測血氧=監測|血氧、立即轉介=轉介|通知|醫師、避免活動或按摩患肢=患肢|按摩"),
+one("氣胸","pneumothorax","胸腔內科、急診、外科","17-35","118,108,26,91,36.7","突然胸痛、喘",["左邊胸部","尖銳刺痛","肩膀有點痛","坐著突然發生，吸氣更痛","乾咳、吸不飽","以前氣胸過一次"],"胸部 X 光=X ?光|CXR、氧氣治療=氧、胸管引流=胸管|引流、會診胸腔外科=外科","監測生命徵象與血氧=監測|血氧、給氧=氧、備胸管用物=胸管|用物、通知醫師=通知|醫師","停止呼吸訓練與正壓=停|正壓、監測血氧=監測|血氧、轉介醫師=轉介|醫師"),
+one("胃食道逆流","GERD、逆流","腸胃科","25-65","122,76,16,98,36.6","胸口灼熱",["胸骨下面靠近胃","火燒心","會往喉嚨衝","吃飽躺下更痛，吃胃藥會好","嘴巴酸、常打嗝","以前說有胃炎"],"先排除心臟原因=心電圖|ECG|排除、制酸劑或PPI=PPI|制酸|胃藥、生活型態衛教=飲食|衛教","飲食衛教=飲食、抬高床頭=抬高|床頭、用藥衛教=藥、警訊症狀回診=回診|警訊","排除心臟原因=排除|轉介、姿勢衛教=姿勢|抬高、避免飯後運動=飯後"),
+one("肌肉骨骼性胸痛","肋軟骨炎、costo、拉傷","骨科、骨科物理治療","18-50","120,74,15,99,36.6","胸口按壓會痛",["胸骨旁邊，手指指得出來","痠痛，按到會刺","沒有傳到別處","按壓或扭身更痛，不動較好","沒有喘也沒有冒汗","上週做很多胸推"],"排除危險病因=心電圖|ECG|排除|X ?光、止痛藥=NSAID|止痛、暫停誘發活動=休息|暫停","評估疼痛=疼痛|分數、熱敷或冰敷=敷、休息衛教=休息|衛教","排除紅旗徵象=紅旗|排除、徒手治療=徒手|鬆動、漸進伸展與肌力=伸展|肌力、姿勢與動作修正=姿勢|動作")
+].forEach(t=>addCase(parseCase(t)));
+const KEY="clinic_bank";let saved=[],mine=[];
+try{saved=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function loadMine(){mine.forEach(dropCase);mine=[];for(const t of saved)try{const d=parseCase(t);addCase(d);mine.push(d)}catch(e){}
+$("mine").textContent="";mine.forEach((d,i)=>{const b=document.createElement("button");b.textContent="刪除「"+d.n+"」";b.onclick=()=>{saved.splice(i,1);store("已刪除。")};$("mine").append(b)});$("count").textContent=`目前共 ${D.length} 種，其中自己新增 ${mine.length} 種。`}
+function store(msg){try{localStorage.setItem(KEY,JSON.stringify(saved));$("bankmsg").textContent=msg}catch(e){$("bankmsg").textContent="瀏覽器無法保存，請匯出備份。"}loadMine()}
+function addText(text){const blocks=text.split(/^\s*---+\s*$/m).filter(t=>t.trim()),names=blocks.map(t=>parseCase(t).n);
+saved=saved.filter(t=>{try{return!names.includes(parseCase(t).n)}catch(e){return false}}).concat(blocks);store("已儲存 "+blocks.length+" 題。")}
+$("bankbtn").onclick=()=>{$("bank").hidden=!$("bank").hidden};
+$("tpl").onclick=()=>{const v=$("cases").value.trim();$("cases").value=(v?v+"\n---\n":"")+TEMPLATE};
+$("save").onclick=()=>{try{addText($("cases").value);$("cases").value=""}catch(e){$("bankmsg").textContent=e.message}};
+$("tidy").onclick=async()=>{const raw=$("cases").value.trim();if(!raw||!sample){$("bankmsg").textContent=raw?"目前沒有 AI 可用。":"請先貼上病例資料。";return}$("bankmsg").textContent="AI 整理中…";
+try{$("cases").value=(await sample(`把下面的虛構病例資料整理成指定格式，繁體中文，只輸出格式內容。多個病例用一行 --- 分開。資料沒寫的可合理留白，處置用頓號分隔。\n格式：\n${TEMPLATE}\n資料：\n${raw.slice(0,8000)}`)).text;$("bankmsg").textContent="整理好了。請逐欄核對內容，再按「儲存」。"}catch(e){$("bankmsg").textContent="AI 整理失敗。"}};
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([saved.join("\n---\n")],{type:"text/plain;charset=utf-8"}));a.download="我的題庫.txt";a.click()};
+$("imp").onchange=async()=>{const file=$("imp").files[0];if(!file)return;try{addText(await file.text())}catch(e){$("bankmsg").textContent=e.message}$("imp").value=""};
+loadMine();
 fill();$("src").value="bank";newCase();
 </script></body></html>
